@@ -28,8 +28,9 @@ details{margin:.5rem 0}.hidden{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<nav><b>ExposureX</b><a href="#scan">Scanner</a><a href="#url">URL checker</a><a href="#learn">Phishing basics</a><a href="#about">About</a></nav>
+<nav><b>ExposureX</b><a href="#scan">Scanner</a><a href="#account">Account</a><a href="#pw">Passwords</a><a href="#url">URL checker</a><a href="#learn">Phishing basics</a><a href="#about">About</a></nav>
 <main>
+<p class="demo" style="margin:1rem 5vw 0;position:relative;z-index:1">Demo mode uses sample data. Live email lookups are powered by our hosted backend.</p>
 <div class="hero"><h1>Your digital identity.<br>Your security.<br>Your control.</h1>
 <p class="mu">Know Your Exposure. Strengthen Your Security. Check whether your email appears in known public breach records.</p>
 <div><button onclick="document.getElementById('email').focus();location.hash='scan'">Scan your email</button></div></div>
@@ -37,10 +38,9 @@ details{margin:.5rem 0}.hidden{display:none}
 <section id="scan"><h2>Email exposure scanner</h2>
 <div class="panel">
 <p class="mu">
-Your email is sent to the ExposureX backend hosted on Render
-and forwarded to XposedOrNot for checking.
-ExposureX does not intentionally store or log submitted
-email addresses or passwords. Never enter real passwords here.
+Your email address is sent to the ExposureX backend hosted on Render
+and forwarded to XposedOrNot for checking. ExposureX does not intentionally
+store or log submitted email addresses. Never enter real passwords here.
 </p>
 <form id="f" class="row" novalidate><input id="email" type="email" aria-label="Email address" placeholder="you@example.com" autocomplete="email">
 <button>Scan my email</button><button type="button" class="ghost" id="demoBtn">Use demo data</button></form>
@@ -51,8 +51,19 @@ email addresses or passwords. Never enter real passwords here.
 <label class="q"><input type="checkbox" id="recovery"> I have reviewed my recovery email/phone</label>
 <label class="q"><input type="checkbox" id="update"> I update passwords regularly</label>
 <p class="mu">Unticked boxes are treated as "no". Skip this section to count all as unknown.</p></details>
+<label class="q"><input type="checkbox" id="saveOpt"> Save this scan to my history (needs login, local version)</label>
 <div id="out" aria-live="polite"></div></div></section>
 
+<section id="account"><h2>Account and scan history</h2><div class="panel">
+<p class="mu">Optional. Scans are saved only if you log in and tick "save". We keep a masked email (a***@gmail.com), a keyed hash, the date, counts and score. Never your passwords. Works when you run ExposureX locally.</p>
+<div id="authBox"><form id="af" class="row"><input id="aemail" type="email" aria-label="Account email" placeholder="account email"><input id="apw" type="password" aria-label="Account password" placeholder="password (8+ characters)" autocomplete="current-password">
+<button id="loginBtn">Log in</button><button type="button" class="ghost" id="regBtn">Register</button></form></div>
+<div id="who" class="hidden"><span class="mu">Logged in.</span> <button class="ghost" id="outBtn">Log out</button> <button class="ghost" id="delAll">Delete all history</button></div>
+<div id="amsg" aria-live="polite" class="mu"></div><div id="hist"></div></div></section>
+<section id="pw"><h2>Password strength checker</h2><div class="panel">
+<p class="mu">Runs only in your browser. Nothing is sent or stored. Do not test a password you use today; try a similar one.</p>
+<input id="pwin" type="text" aria-label="Password to test" placeholder="type a sample password" autocomplete="off">
+<div class="bar" style="margin:.8rem 0"><i id="pwbar" style="width:0"></i></div><div id="pwout" aria-live="polite" class="mu"></div></div></section>
 <section id="url"><h2>URL risk checker</h2><div class="panel">
 <p class="mu">Looks only at the shape of the link. The site is never opened.</p>
 <form id="uf" class="row"><input id="u" type="text" aria-label="URL" placeholder="http://secure-login.bank.example.tk/verify"><button>Check URL</button></form><div id="uout" aria-live="polite"></div></div></section>
@@ -85,381 +96,106 @@ let pulse=0;
 }catch(e){document.body.style.background='radial-gradient(circle at 70% 40%,#13306a,#050b1a)'}})();
 
 // ---------- helpers ----------
-const $ = id => document.getElementById(id);
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;'
-}[c]));
+// ---------- Static demo engine: same rules as backend/services.py, runs in the browser ----------
+const DEMO=[{breach:"DemoShop",domain:"demoshop.example",date:"2019",data:["Email addresses","Passwords"]},
+{breach:"SampleForum",domain:"sampleforum.example",date:"2022",data:["Email addresses","Usernames","IP addresses"]},
+{breach:"DemoShop (second incident)",domain:"demoshop.example",date:"2024",data:["Email addresses","Phone numbers"]}];
+const SENS=new Set(["passwords","password","credit cards","bank account numbers","social security numbers","government issued ids","security questions and answers","payment histories","health"]);
+function riskScore(b,pr){pr=pr||{};const f=[];let p=Math.min(25,b.length*5);
+ f.push(["Number of exposure incidents",p,25,`${b.length} incident(s) x 5 points, capped at 25`]);
+ const yrs=b.map(x=>(String(x.date||'').match(/(19|20)\d{2}/)||[])[0]).filter(Boolean).map(Number);let why;
+ if(yrs.length){const a=2026-Math.max(...yrs);p=a<=1?20:a<=3?14:a<=6?8:3;why="Most recent reported year "+Math.max(...yrs)}else{p=10;why="No dates reported: neutral 10/20 (unknown is not treated as zero risk)"}
+ f.push(["Recency of exposures",p,20,why]);
+ const cats=new Set(b.flatMap(x=>x.data.map(c=>c.trim().toLowerCase()))),hits=[...cats].filter(c=>SENS.has(c));
+ f.push(["Sensitive data categories",Math.min(25,hits.length*9),25,"Sensitive categories reported: "+(hits.length?hits.sort().join(', '):"none")]);
+ const orgs=b.map(x=>(x.domain||x.breach).toLowerCase()),rep=orgs.length-new Set(orgs).size;
+ f.push(["Repeated exposure across services",Math.min(15,rep*7),15,rep+" repeated organisation record(s)"]);
+ const bad={mfa:false,reuse:true,update:false,manager:false,recovery:false};let q=0;
+ for(const k in bad){const v=pr[k];q+=(v===undefined||v===null)?1.5:(v===bad[k]?3:0)}
+ f.push(["User-reported security practices",Math.round(q),15,"Unanswered questions count as half risk"]);
+ const score=Math.min(100,f.reduce((s,x)=>s+x[1],0)),level=score<25?"LOW":score<50?"MODERATE":score<75?"HIGH":"CRITICAL";
+ return{score,level,factors:f.map(x=>({factor:x[0],points:x[1],max:x[2],why:x[3]}))}}
+function recs(b,pr){pr=pr||{};const o=[],cats=new Set(b.flatMap(x=>x.data.map(c=>c.toLowerCase())));
+ if(cats.has("passwords"))o.push(["high","Change affected passwords","Password data was reported. Change it on the affected services and anywhere it was reused."]);
+ if(pr.mfa!==true)o.push(["high","Enable multi-factor authentication","MFA blocks most attacks that rely on a stolen password."]);
+ if(pr.reuse!==false)o.push(["high","Stop reusing passwords","Use a unique password per site."]);
+ if(b.length>1)o.push(["medium","Review accounts on affected services","Several incidents were returned. Check login activity and settings."]);
+ if(pr.manager!==true)o.push(["medium","Use a password manager","It makes unique strong passwords practical."]);
+ if(pr.recovery!==true)o.push(["low","Review recovery email and phone","Make sure only you control them."]);
+ return o.map(x=>({priority:x[0],title:x[1],description:x[2]}))}
+function analyseUrl(url){const u=url.trim();let host="";try{host=new URL(/:\/\//.test(u)?u:"http://"+u).hostname.toLowerCase()}catch(e){}
+ const r=[];if(!u.toLowerCase().startsWith("https://"))r.push("Not using HTTPS");
+ if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host))r.push("Host is a raw IP address");
+ if(u.split("//").pop().split("/")[0].includes("@"))r.push("Contains '@' which can hide the real destination");
+ if((host.match(/\./g)||[]).length>=4)r.push("Unusually many subdomains");
+ if(host.startsWith("xn--")||host.includes(".xn--"))r.push("Punycode domain (possible look-alike characters)");
+ if((host.match(/-/g)||[]).length>=3)r.push("Many hyphens in domain");
+ if(u.length>100)r.push("Very long URL");
+ if(["login","verify","secure","update","account","bank","upi"].some(w=>host.includes(w))&&(host.match(/\./g)||[]).length>=2)r.push("Sensitive keyword used in a subdomain");
+ if(["zip","mov","tk","xyz","top","click"].includes(host.split(".").pop()))r.push("TLD often abused in scams");
+ return{host,risk:r.length===0?"LOW":r.length===1?"MODERATE":"HIGH",reasons:r.length?r:["No suspicious pattern found"],
+ note:"Rule-based check only. 'Low' does not mean safe. Never enter passwords after clicking an unexpected link."}}
 
-// ---------- LIVE BACKEND ADDRESS ----------
-// Replace this example with your actual Render URL.
+
+// ---------- BACKEND CONNECTION ----------
 const API_BASE = "https://exposurex.onrender.com";
+// When this page is opened from your own PC (uvicorn), use the local backend; otherwise use Render.
+const BASE = ["localhost","127.0.0.1"].includes(location.hostname) ? "" : API_BASE;
 
-// ---------- OFFLINE SAMPLE DATA ----------
-const DEMO = [
-  {
-    breach: "DemoShop",
-    domain: "demoshop.example",
-    date: "2019",
-    data: ["Email addresses", "Passwords"]
-  },
-  {
-    breach: "SampleForum",
-    domain: "sampleforum.example",
-    date: "2022",
-    data: ["Email addresses", "Usernames", "IP addresses"]
-  },
-  {
-    breach: "DemoShop (second incident)",
-    domain: "demoshop.example",
-    date: "2024",
-    data: ["Email addresses", "Phone numbers"]
-  }
-];
+async function post(path, body) {
 
-const SENS = new Set([
-  "passwords", "password", "credit cards",
-  "bank account numbers", "social security numbers",
-  "government issued ids", "security questions and answers",
-  "payment histories", "health"
-]);
+  // DEMO MODE: calculate sample results locally.
+  // This does not require Render or an internet connection.
+  if (path === "/api/scan" && body.demo === true) {
+    const sample = DEMO;
+    const result = riskScore(sample, body.practices);
+    const now = new Date().toISOString();
 
-// ---------- OFFLINE RISK CALCULATOR ----------
-function riskScore(breaches, practices) {
-  practices = practices || {};
-  const factors = [];
-  let points = Math.min(25, breaches.length * 5);
-
-  factors.push({
-    factor: "Number of exposure incidents",
-    points,
-    max: 25,
-    why: `${breaches.length} incident(s) x 5 points, capped at 25`
-  });
-
-  const years = breaches
-    .map(x => (String(x.date || '').match(/(19|20)\d{2}/) || [])[0])
-    .filter(Boolean)
-    .map(Number);
-
-  let why;
-
-  if (years.length) {
-    const age = 2026 - Math.max(...years);
-    points = age <= 1 ? 20 : age <= 3 ? 14 : age <= 6 ? 8 : 3;
-    why = "Most recent reported year " + Math.max(...years);
-  } else {
-    points = 10;
-    why = "No dates reported: neutral 10/20";
+    return {
+      status: "exposure_found",
+      incidents: sample.length,
+      unique_organisations: new Set(
+        sample.map(x => x.domain)
+      ).size,
+      breaches: sample,
+      score: result.score,
+      level: result.level,
+      factors: result.factors,
+      recommendations: recs(sample, body.practices),
+      source: "SAMPLE DEMO DATA (not a real lookup)",
+      scanned_at: now,
+      disclaimer: "Sample data only. The score is a project-defined heuristic, not a probability."
+    };
   }
 
-  factors.push({
-    factor: "Recency of exposures",
-    points,
-    max: 20,
-    why
-  });
-
-  const categories = new Set(
-    breaches.flatMap(x => x.data.map(c => c.trim().toLowerCase()))
-  );
-
-  const hits = [...categories].filter(c => SENS.has(c));
-
-  factors.push({
-    factor: "Sensitive data categories",
-    points: Math.min(25, hits.length * 9),
-    max: 25,
-    why: "Sensitive categories reported: " +
-      (hits.length ? hits.sort().join(', ') : "none")
-  });
-
-  const organisations = breaches.map(
-    x => (x.domain || x.breach).toLowerCase()
-  );
-
-  const repeated =
-    organisations.length - new Set(organisations).size;
-
-  factors.push({
-    factor: "Repeated exposure across services",
-    points: Math.min(15, repeated * 7),
-    max: 15,
-    why: repeated + " repeated organisation record(s)"
-  });
-
-  const risky = {
-    mfa: false,
-    reuse: true,
-    update: false,
-    manager: false,
-    recovery: false
-  };
-
-  let practicePoints = 0;
-
-  for (const key in risky) {
-    const value = practices[key];
-
-    practicePoints +=
-      value === undefined || value === null
-        ? 1.5
-        : value === risky[key] ? 3 : 0;
-  }
-
-  factors.push({
-    factor: "User-reported security practices",
-    points: Math.round(practicePoints),
-    max: 15,
-    why: "Unanswered questions count as half risk"
-  });
-
-  const score = Math.min(
-    100,
-    factors.reduce((sum, x) => sum + x.points, 0)
-  );
-
-  const level =
-    score < 25 ? "LOW" :
-    score < 50 ? "MODERATE" :
-    score < 75 ? "HIGH" : "CRITICAL";
-
-  return { score, level, factors };
-}
-
-// ---------- OFFLINE RECOMMENDATIONS ----------
-function recs(breaches, practices) {
-  practices = practices || {};
-  const output = [];
-
-  const categories = new Set(
-    breaches.flatMap(x => x.data.map(c => c.toLowerCase()))
-  );
-
-  if (categories.has("passwords") || categories.has("password")) {
-    output.push({
-      priority: "high",
-      title: "Change affected passwords",
-      description: "Password data was reported. Change it on affected services and anywhere it was reused."
-    });
-  }
-
-  if (practices.mfa !== true) {
-    output.push({
-      priority: "high",
-      title: "Enable multi-factor authentication",
-      description: "MFA blocks many attacks that rely on a stolen password."
-    });
-  }
-
-  if (practices.reuse !== false) {
-    output.push({
-      priority: "high",
-      title: "Stop reusing passwords",
-      description: "Use a unique password per site."
-    });
-  }
-
-  if (breaches.length > 1) {
-    output.push({
-      priority: "medium",
-      title: "Review affected accounts",
-      description: "Several incidents were returned. Check login activity and settings."
-    });
-  }
-
-  if (practices.manager !== true) {
-    output.push({
-      priority: "medium",
-      title: "Use a password manager",
-      description: "It makes unique strong passwords practical."
-    });
-  }
-
-  if (practices.recovery !== true) {
-    output.push({
-      priority: "low",
-      title: "Review recovery email and phone",
-      description: "Make sure only you control them."
-    });
-  }
-
-  return output;
-}
-
-// ---------- CREATE OFFLINE DEMO RESULT ----------
-function createDemoResult(practices) {
-  const result = riskScore(DEMO, practices);
-
-  return {
-    status: "exposure_found",
-    incidents: DEMO.length,
-    unique_organisations: new Set(DEMO.map(x => x.domain)).size,
-    breaches: DEMO,
-    score: result.score,
-    level: result.level,
-    factors: result.factors,
-    recommendations: recs(DEMO, practices),
-    source: "SAMPLE DEMO DATA (not a real lookup)",
-    scanned_at: new Date().toISOString(),
-    disclaimer: "Sample data for demonstration. The score is a project-defined heuristic, not a probability."
-  };
-}
-
-// ---------- LIVE BACKEND REQUEST ----------
-async function post(path, body, controller) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  // REAL SCANS and URL CHECKS: contact Render.
+  const response = await fetch(`${BASE}${path}`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body),
-    signal: controller.signal
+    headers: Object.assign({ "Content-Type": "application/json" }, TOKEN ? { Authorization: "Bearer " + TOKEN } : {}),
+    body: JSON.stringify(body)
   });
 
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json();
 
   if (!response.ok) {
     throw new Error(
       typeof data.detail === "string"
         ? data.detail
-        : `Server error: HTTP ${response.status}`
+        : `Backend error: HTTP ${response.status}`
     );
   }
 
   return data;
 }
-
-// ---------- SECURITY PRACTICES ----------
-function practices() {
-  if (!document.querySelector('details').open) return null;
-
-  const checked = key => $(key).checked;
-
-  return {
-    mfa: checked('mfa'),
-    reuse: checked('reuse'),
-    manager: checked('manager'),
-    recovery: checked('recovery'),
-    update: checked('update')
-  };
-}
-
-// ---------- EMAIL SCANNER ----------
-async function scan(demo) {
-  const out = $('out');
-  const email = $('email').value.trim();
-
-  // Demo mode does not need a real email address.
-  // No email is sent anywhere in demo mode.
-  if (!demo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    out.innerHTML =
-      '<p class="bad">Enter a valid email address, like name@example.com.</p>';
-    return;
-  }
-
-  if (demo) {
-    out.innerHTML = '<p class="mu">Loading offline sample data...</p>';
-    pulse = 1;
-
-    // This runs entirely inside the browser.
-    render(createDemoResult(practices()));
-    return;
-  }
-
-  if (API_BASE.includes("YOUR-RENDER-URL")) {
-    out.innerHTML =
-      '<p class="bad">Please add your actual Render URL to API_BASE first.</p>';
-    return;
-  }
-
-  out.innerHTML =
-    '<p class="mu">Connecting to ExposureX security server...</p>';
-
-  pulse = 1;
-
-  const controller = new AbortController();
-
-  // Render free servers may need time to wake up.
-  const timeout = setTimeout(() => controller.abort(), 90000);
-
-  const wakingMessage = setTimeout(() => {
-    out.innerHTML =
-      '<p class="mu">Your security server is waking up. This may take up to a minute. Please wait...</p>';
-  }, 2500);
-
-  const animation = setInterval(() => pulse = 1, 600);
-
-  try {
-    const result = await post(
-      '/api/scan',
-      {
-        email,
-        demo: false,
-        practices: practices()
-      },
-      controller
-    );
-
-    render(result);
-
-  } catch (error) {
-    const message = error.name === "AbortError"
-      ? "The server took too long to respond. It may be sleeping. Please try again."
-      : error.message === "Failed to fetch"
-        ? "Could not reach the backend. Check the Render URL, CORS settings and internet connection."
-        : error.message;
-
-    out.innerHTML =
-      `<p class="bad">${esc(message)}</p>
-       <p class="mu">This is not a clean result. No successful scan was completed.</p>
-       <button class="ghost" id="retry">Retry scan</button>`;
-
-    $('retry').onclick = () => scan(false);
-
-  } finally {
-    clearTimeout(timeout);
-    clearTimeout(wakingMessage);
-    clearInterval(animation);
-  }
-}
-
- // ---------- backend connection ----------
- const API_BASE = "https://exposurex.onrender.com";
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function post(path, body) {
-    const r = await fetch(`${API_BASE}${path}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(body)
-    });
-
-    const j = await r.json();
-
-    if (!r.ok) {
-        throw new Error(
-            typeof j.detail === 'string'
-                ? j.detail
-                : 'Invalid request'
-        );
-    }
-
-    return j;
-}const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- const j=await r.json();if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'Invalid request');return j}
 function practices(){if(!document.querySelector('details').open)return null;const g=k=>$(k).checked;return{mfa:g('mfa'),reuse:g('reuse'),manager:g('manager'),recovery:g('recovery'),update:g('update')}}
 
 async function scan(demo){
  const out=$('out'),email=$('email').value.trim();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){out.innerHTML='<p class="bad">Enter a valid email address, like name@example.com.</p>';return}
  out.innerHTML='<p class="mu">Scanning...</p>';pulse=1;const t=setInterval(()=>pulse=1,600);
- try{const d=await post('/api/scan',{email,demo,practices:practices()});clearInterval(t);render(d)}
+ try{const d=await post('/api/scan',{email,demo,practices:practices(),save:!!($('saveOpt')&&$('saveOpt').checked)});clearInterval(t);render(d)}
  catch(e){clearInterval(t);out.innerHTML=`<p class="bad">${esc(e.message==='Failed to fetch'?'Backend not reachable. Start it with uvicorn (see README).':e.message)}</p><button class="ghost" id="retry">Retry</button>`;$('retry').onclick=()=>scan(demo)}
 }
 function render(d){
@@ -470,7 +206,7 @@ function render(d){
  const cards=d.breaches.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(b=>`<div class="panel"><b>${esc(b.breach)}</b><div class="mu">${esc(b.domain||'')} ${b.date?'· reported '+esc(b.date):''}</div>${b.data.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`).join('');
  const fac=d.factors.map(f=>`<div><div style="display:flex;justify-content:space-between"><span>${esc(f.factor)}</span><span>${f.points}/${f.max}</span></div><div class="bar"><i style="width:${f.points/f.max*100}%"></i></div><small class="mu">${esc(f.why)}</small></div>`).join('');
  const rec=d.recommendations.map(r=>`<li><b class="${r.priority==='high'?'bad':r.priority==='medium'?'warn':'ok'}">${r.priority}</b> ${esc(r.title)}<br><small class="mu">${esc(r.description)}</small></li>`).join('');
- o.innerHTML=`${demo}${head}<div class="grid"><div><div class="big">${d.incidents}</div>incidents</div><div><div class="big">${d.unique_organisations}</div>unique organisations</div><div><div class="big ${d.level}">${d.score}</div>risk score: <b class="${d.level}">${d.level}</b></div></div>
+ if(d.saved&&TOKEN)loadHist();o.innerHTML=`${demo}${head}<div class="grid"><div><div class="big">${d.incidents}</div>incidents</div><div><div class="big">${d.unique_organisations}</div>unique organisations</div><div><div class="big ${d.level}">${d.score}</div>risk score: <b class="${d.level}">${d.level}</b></div></div>
  <h3>Incidents</h3><div class="grid">${cards||'<p class="mu">None returned.</p>'}</div>
  <h3>How the score was calculated</h3><div class="grid">${fac}</div>
  <h3>What to do</h3><ul>${rec}</ul>
@@ -479,4 +215,35 @@ $('f').onsubmit=e=>{e.preventDefault();scan(false)};$('demoBtn').onclick=()=>sca
 $('uf').onsubmit=async e=>{e.preventDefault();const o=$('uout');if(!$('u').value.trim()){o.innerHTML='<p class="bad">Paste a link first.</p>';return}
  try{const d=await post('/api/url-check',{url:$('u').value});o.innerHTML=`<h3 class="${d.risk}">${d.risk} suspicion</h3><ul>${d.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><p class="mu">${esc(d.note)}</p>`}
  catch(x){o.innerHTML='<p class="bad">Could not check. Is the backend running?</p>'}};
+
+// ---------- Password strength (local only; a rough estimate, not a guarantee) ----------
+const COMMON=["password","123456","12345678","qwerty","abc123","letmein","admin","welcome","iloveyou","111111","dragon","monkey","passw0rd","india123"];
+function pwCheck(p){if(!p)return null;const t=[];let s=0;
+ const cls=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/].filter(r=>r.test(p)).length;
+ s+=Math.min(50,p.length*4)+cls*10;if(p.length<8)t.push("Use at least 12 characters.");else if(p.length<12)t.push("Longer is stronger: aim for 12+ characters.");
+ if(cls<3)t.push("Mix upper and lower case, numbers and symbols, or use a long passphrase.");
+ const low=p.toLowerCase();if(COMMON.some(c=>low.includes(c))){s=Math.min(s,15);t.push("Contains a very common password or word.")}
+ if(/(.)\1{2,}/.test(p)){s-=15;t.push("Avoid repeated characters.")}
+ if(/(012|123|234|345|456|567|678|789|abc|bcd|cde|qwe|asd|zxc)/i.test(p)){s-=15;t.push("Avoid keyboard or number sequences.")}
+ s=Math.max(0,Math.min(100,s));const l=s<30?["Weak","bad"]:s<55?["Fair","warn"]:s<80?["Good","ok"]:["Strong","ok"];
+ return{s,label:l[0],cls:l[1],tips:t}}
+$('pwin').oninput=()=>{const r=pwCheck($('pwin').value);if(!r){$('pwbar').style.width='0';$('pwout').textContent='';return}
+ $('pwbar').style.width=r.s+'%';$('pwout').innerHTML=`<b class="${r.cls}">${r.label}</b> (rough estimate)<ul>${r.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`};
+
+// ---------- Account + history (talks to the backend; works when run locally) ----------
+let TOKEN=null;try{TOKEN=sessionStorage.getItem('xt')}catch(e){}
+function setTok(t){TOKEN=t;try{t?sessionStorage.setItem('xt',t):sessionStorage.removeItem('xt')}catch(e){}ui()}
+async function api(method,path,body){const h={'Content-Type':'application/json'};if(TOKEN)h.Authorization='Bearer '+TOKEN;
+ const r=await fetch(BASE+path,{method,headers:h,body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'Request failed');return j}
+function ui(){$('authBox').classList.toggle('hidden',!!TOKEN);$('who').classList.toggle('hidden',!TOKEN);if(TOKEN)loadHist();else $('hist').innerHTML=''}
+async function loadHist(){try{const h=await api('GET','/api/history');
+ $('hist').innerHTML=h.length?`<table style="width:100%;border-collapse:collapse"><tr class="mu"><th align=left>Date</th><th align=left>Email</th><th>Incidents</th><th>Score</th><th></th></tr>${h.map(x=>`<tr><td>${new Date(x.scan_date).toLocaleDateString()}</td><td>${esc(x.email_masked)}</td><td align=center>${x.incidents}</td><td align=center class="${x.level}">${x.score} ${x.level}</td><td><button class="ghost" data-id="${x.scan_id}">Delete</button></td></tr>`).join('')}</table>`:'<p class="mu">No saved scans yet.</p>';
+ $('hist').querySelectorAll('button[data-id]').forEach(b=>b.onclick=async()=>{await api('DELETE','/api/history/'+b.dataset.id);loadHist()})}
+ catch(e){if(/log in/i.test(e.message))setTok(null);else $('hist').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
+async function auth(kind){const m=$('amsg');try{const d=await api('POST','/api/auth/'+kind,{email:$('aemail').value,password:$('apw').value});$('apw').value='';m.textContent='';setTok(d.token)}catch(e){m.innerHTML=`<span class="bad">${esc(e.message==='Failed to fetch'?'Backend not reachable.':e.message)}</span>`}}
+$('af').onsubmit=e=>{e.preventDefault();auth('login')};$('regBtn').onclick=()=>auth('register');
+$('outBtn').onclick=async()=>{try{await api('POST','/api/auth/logout')}catch(e){}setTok(null)};
+$('delAll').onclick=async()=>{if(confirm('Delete ALL your saved scans?')){await api('DELETE','/api/history');loadHist()}};
+ui();
 </script></body></html>

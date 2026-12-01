@@ -28,7 +28,7 @@ details{margin:.5rem 0}.hidden{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<nav><b>ExposureX</b><a href="#scan">Scanner</a><a href="#url">URL checker</a><a href="#learn">Phishing basics</a><a href="#about">About</a></nav>
+<nav><b>ExposureX</b><a href="#scan">Scanner</a><a href="#pw">Passwords</a><a href="#url">URL checker</a><a href="#learn">Phishing basics</a><a href="#about">About</a></nav>
 <main>
 <p class="demo" style="margin:1rem 5vw 0;position:relative;z-index:1">Demo mode uses sample data. Live email lookups are powered by our hosted backend.</p>
 <div class="hero"><h1>Your digital identity.<br>Your security.<br>Your control.</h1>
@@ -53,6 +53,10 @@ store or log submitted email addresses. Never enter real passwords here.
 <p class="mu">Unticked boxes are treated as "no". Skip this section to count all as unknown.</p></details>
 <div id="out" aria-live="polite"></div></div></section>
 
+<section id="pw"><h2>Password strength checker</h2><div class="panel">
+<p class="mu">Runs only in your browser. Nothing is sent or stored. Do not test a password you use today; try a similar one.</p>
+<input id="pwin" type="text" aria-label="Password to test" placeholder="type a sample password" autocomplete="off">
+<div class="bar" style="margin:.8rem 0"><i id="pwbar" style="width:0"></i></div><div id="pwout" aria-live="polite" class="mu"></div></div></section>
 <section id="url"><h2>URL risk checker</h2><div class="panel">
 <p class="mu">Looks only at the shape of the link. The site is never opened.</p>
 <form id="uf" class="row"><input id="u" type="text" aria-label="URL" placeholder="http://secure-login.bank.example.tk/verify"><button>Check URL</button></form><div id="uout" aria-live="polite"></div></div></section>
@@ -204,4 +208,18 @@ $('f').onsubmit=e=>{e.preventDefault();scan(false)};$('demoBtn').onclick=()=>sca
 $('uf').onsubmit=async e=>{e.preventDefault();const o=$('uout');if(!$('u').value.trim()){o.innerHTML='<p class="bad">Paste a link first.</p>';return}
  try{const d=await post('/api/url-check',{url:$('u').value});o.innerHTML=`<h3 class="${d.risk}">${d.risk} suspicion</h3><ul>${d.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><p class="mu">${esc(d.note)}</p>`}
  catch(x){o.innerHTML='<p class="bad">Could not check. Is the backend running?</p>'}};
+
+// ---------- Password strength (local only; a rough estimate, not a guarantee) ----------
+const COMMON=["password","123456","12345678","qwerty","abc123","letmein","admin","welcome","iloveyou","111111","dragon","monkey","passw0rd","india123"];
+function pwCheck(p){if(!p)return null;const t=[];let s=0;
+ const cls=[/[a-z]/,/[A-Z]/,/\d/,/[^A-Za-z0-9]/].filter(r=>r.test(p)).length;
+ s+=Math.min(50,p.length*4)+cls*10;if(p.length<8)t.push("Use at least 12 characters.");else if(p.length<12)t.push("Longer is stronger: aim for 12+ characters.");
+ if(cls<3)t.push("Mix upper and lower case, numbers and symbols, or use a long passphrase.");
+ const low=p.toLowerCase();if(COMMON.some(c=>low.includes(c))){s=Math.min(s,15);t.push("Contains a very common password or word.")}
+ if(/(.)\1{2,}/.test(p)){s-=15;t.push("Avoid repeated characters.")}
+ if(/(012|123|234|345|456|567|678|789|abc|bcd|cde|qwe|asd|zxc)/i.test(p)){s-=15;t.push("Avoid keyboard or number sequences.")}
+ s=Math.max(0,Math.min(100,s));const l=s<30?["Weak","bad"]:s<55?["Fair","warn"]:s<80?["Good","ok"]:["Strong","ok"];
+ return{s,label:l[0],cls:l[1],tips:t}}
+$('pwin').oninput=()=>{const r=pwCheck($('pwin').value);if(!r){$('pwbar').style.width='0';$('pwout').textContent='';return}
+ $('pwbar').style.width=r.s+'%';$('pwout').innerHTML=`<b class="${r.cls}">${r.label}</b> (rough estimate)<ul>${r.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`};
 </script></body></html>
