@@ -203,11 +203,16 @@ function render(d){
  if(d.status==='unable_to_assess'){o.innerHTML=`<h3 class="warn">Unable to assess</h3><p>${esc(d.message)}</p><p class="mu">This is not a clean result. Retry later or use demo data.</p>`;return}
  const demo=d.source.startsWith('SAMPLE')?'<p class="demo">Sample data. This is not a real lookup.</p>':'';
  const head=d.status==='no_known_match'?'<h3 class="ok">No known match found</h3><p class="mu">Only this provider\'s records were searched. That does not guarantee the email is safe.</p>':'<h3 class="bad">Exposure found</h3>';
- const cards=d.breaches.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(b=>`<div class="panel"><b>${esc(b.breach)}</b><div class="mu">${esc(b.domain||'')} ${b.date?'· reported '+esc(b.date):''}</div>${b.data.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`).join('');
+ const cards=d.breaches.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(b=>`<div class="panel"><b>${esc(b.breach)}</b><div class="mu">${esc(b.domain||'')} ${b.date?'· year reported: '+esc(b.date):''}</div>${b.data.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`).join('');
  const fac=d.factors.map(f=>`<div><div style="display:flex;justify-content:space-between"><span>${esc(f.factor)}</span><span>${f.points}/${f.max}</span></div><div class="bar"><i style="width:${f.points/f.max*100}%"></i></div><small class="mu">${esc(f.why)}</small></div>`).join('');
  const rec=d.recommendations.map(r=>`<li><b class="${r.priority==='high'?'bad':r.priority==='medium'?'warn':'ok'}">${r.priority}</b> ${esc(r.title)}<br><small class="mu">${esc(r.description)}</small></li>`).join('');
- if(d.saved&&TOKEN)loadHist();o.innerHTML=`${demo}${head}<div class="grid"><div><div class="big">${d.incidents}</div>incidents</div><div><div class="big">${d.unique_organisations}</div>unique organisations</div><div><div class="big ${d.level}">${d.score}</div>risk score: <b class="${d.level}">${d.level}</b></div></div>
- <h3>Incidents</h3><div class="grid">${cards||'<p class="mu">None returned.</p>'}</div>
+  const yr=b=>((String(b.date||'').match(/(19|20)\d{2}/)||[])[0])||'Year not reported';
+ const sorted=d.breaches.slice().sort((a,b)=>yr(b).localeCompare(yr(a)));
+ const sumTable=sorted.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr class="mu"><th align=left>Company / service</th><th align=left>Website</th><th align=left>Year</th></tr>${sorted.map(b=>`<tr style="border-top:1px solid var(--line)"><td><b>${esc(b.breach)}</b></td><td class="mu">${esc(b.domain||'-')}</td><td>${esc(yr(b))}</td></tr>`).join('')}</table></div>`:'<p class="mu">No companies returned.</p>';
+if(d.saved&&TOKEN)loadHist();o.innerHTML=`${demo}${head}<div class="grid"><div><div class="big">${d.incidents}</div>incidents</div><div><div class="big">${d.unique_organisations}</div>unique organisations</div><div><div class="big ${d.level}">${d.score}</div>risk score: <b class="${d.level}">${d.level}</b></div></div>
+ <h3>Which companies, and which year</h3>${sumTable}
+ <p class="mu">Year is the date reported by the breach provider. It may differ from when the incident happened.</p>
+ <h3>Incident details</h3><div class="grid">${cards||'<p class="mu">None returned.</p>'}</div>
  <h3>How the score was calculated</h3><div class="grid">${fac}</div>
  <h3>What to do</h3><ul>${rec}</ul>
  <p class="mu">Source: ${esc(d.source)} · ${new Date(d.scanned_at).toLocaleString()}<br>${esc(d.disclaimer)}</p>`}
