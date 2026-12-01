@@ -5,12 +5,13 @@ import re
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import features
 from services import DEMO, risk_score, recommendations, analyse_url
 
 XON = os.getenv("XON_BASE_URL", "https://api.xposedornot.com")
@@ -43,6 +44,15 @@ class ScanReq(BaseModel):
 class AuthReq(BaseModel):
     email: str
     password: str
+
+
+class ReportReq(BaseModel):
+    email: str
+    result: dict
+
+
+class DomainReq(BaseModel):
+    domain: str
 
 
 class UrlReq(BaseModel):
@@ -206,6 +216,24 @@ async def scan(req: ScanReq, authorization: str | None = Header(None)):
         db.save_scan(uid, email, result)
         result["saved"] = True
     return result
+
+
+@app.post("/api/report")
+def report(req: ReportReq):
+    email = req.email.strip().lower()
+    if not EMAIL_RE.match(email):
+        raise HTTPException(422, "Enter a valid email address.")
+    pdf = features.make_pdf(email, req.result)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": 'attachment; filename="ExposureX-report.pdf"'})
+
+
+@app.post("/api/domain-check")
+async def domain_check(req: DomainReq):
+    try:
+        return await features.domain_check(req.domain)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
 
 
 @app.post("/api/url-check")

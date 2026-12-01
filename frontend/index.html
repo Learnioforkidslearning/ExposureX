@@ -25,10 +25,16 @@ button.ghost{background:transparent;border:1px solid var(--line);color:var(--tx)
 .demo{border:1px dashed var(--warn);color:var(--warn);padding:.4rem .8rem;border-radius:10px;display:inline-block}
 label.q{display:flex;gap:.6rem;align-items:center;margin:.3rem 0}
 details{margin:.5rem 0}.hidden{display:none}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}.rv.in{opacity:1;transform:none}
+html{scroll-behavior:smooth}nav{position:sticky;top:0;backdrop-filter:blur(10px);background:rgba(5,11,26,.72);z-index:5}
+.chart{position:relative;height:240px}.opt{display:block;width:100%;text-align:left;margin:.4rem 0;background:#0a1530;color:var(--tx);border:1px solid var(--line);font:500 .95rem Inter,sans-serif}
+.opt:hover{border-color:var(--cy)}.opt[disabled]{cursor:default;opacity:.95}code{display:block;overflow-x:auto;background:#0a1530;padding:.4rem .6rem;border-radius:8px;color:var(--mu);font-size:.8rem;margin-top:.4rem}
+.gauge{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+@media(max-width:640px){nav{gap:.7rem;font-size:.85rem}section{padding:2.5rem 5vw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}.rv{opacity:1;transform:none}}
 </style></head><body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<nav><b>ExposureX</b><a href="#scan">Scanner</a><a href="#account">Account</a><a href="#pw">Passwords</a><a href="#url">URL checker</a><a href="#learn">Phishing basics</a><a href="#about">About</a></nav>
+<nav><b>ExposureX</b><a href="#scan">Scanner</a><a href="#analytics">Analytics</a><a href="#account">Account</a><a href="#domain">Domain check</a><a href="#quiz">Quiz</a><a href="#pw">Passwords</a><a href="#url">URL checker</a><a href="#guard">Guard</a></nav>
 <main>
 <p class="demo" style="margin:1rem 5vw 0;position:relative;z-index:1">Demo mode uses sample data. Live email lookups are powered by our hosted backend.</p>
 <div class="hero"><h1>Your digital identity.<br>Your security.<br>Your control.</h1>
@@ -51,15 +57,30 @@ store or log submitted email addresses. Never enter real passwords here.
 <label class="q"><input type="checkbox" id="recovery"> I have reviewed my recovery email/phone</label>
 <label class="q"><input type="checkbox" id="update"> I update passwords regularly</label>
 <p class="mu">Unticked boxes are treated as "no". Skip this section to count all as unknown.</p></details>
-<label class="q"><input type="checkbox" id="saveOpt"> Save this scan to my history (needs login, local version)</label>
+<label class="q"><input type="checkbox" id="saveOpt"> Save this scan to my history (needs login)</label>
 <div id="out" aria-live="polite"></div></div></section>
 
+<section id="analytics"><h2>Analytics dashboard</h2><div class="panel">
+<p class="mu" id="anote">Run a scan (or use demo data) to fill these charts.</p>
+<div class="gauge" id="gaugeBox"></div>
+<div class="grid"><div><h3>Exposed data categories</h3><div class="chart"><canvas id="c1" aria-label="Chart of exposed data categories"></canvas></div></div>
+<div><h3>Score points by factor</h3><div class="chart"><canvas id="c2" aria-label="Chart of score points by factor"></canvas></div></div></div>
+<h3>Your scan history</h3><div class="chart"><canvas id="c3" aria-label="Risk score history"></canvas></div><p class="mu" id="c3note">Log in and save scans to see your score over time.</p></div></section>
 <section id="account"><h2>Account and scan history</h2><div class="panel">
-<p class="mu">Optional. Scans are saved only if you log in and tick "save". We keep a masked email (a***@gmail.com), a keyed hash, the date, counts and score. Never your passwords. Works when you run ExposureX locally.</p>
+<p class="mu">Optional. Scans are saved only if you log in and tick "save". We keep a masked email (a***@gmail.com), a keyed hash, the date, counts and score. Never your passwords. On the hosted site the free server may reset, so history there may not last.</p>
 <div id="authBox"><form id="af" class="row"><input id="aemail" type="email" aria-label="Account email" placeholder="account email"><input id="apw" type="password" aria-label="Account password" placeholder="password (8+ characters)" autocomplete="current-password">
 <button id="loginBtn">Log in</button><button type="button" class="ghost" id="regBtn">Register</button></form></div>
 <div id="who" class="hidden"><span class="mu">Logged in.</span> <button class="ghost" id="outBtn">Log out</button> <button class="ghost" id="delAll">Delete all history</button></div>
 <div id="amsg" aria-live="polite" class="mu"></div><div id="hist"></div></div></section>
+<section id="domain"><h2>Email domain security</h2><div class="panel">
+<p class="mu">Checks public DNS records for SPF, DKIM and DMARC, which help stop others from faking email from a domain. Enter a domain or an email address.</p>
+<div class="row"><input id="dcIn" type="text" aria-label="Domain" placeholder="example.com"><button id="dcBtn">Check domain</button></div><div id="dcOut" aria-live="polite"></div></div></section>
+<section id="quiz"><h2>Security awareness quiz</h2><div class="panel"><div id="qz"></div></div></section>
+<section id="guard"><h2>ExposureX Guard (Chrome extension)</h2><div class="panel">
+<p>A browser extension that warns you before you open a link that looks suspicious. It uses the same rules as the URL checker and runs entirely in your browser. Visited links are never sent anywhere.</p>
+<ol class="mu"><li>Download or clone the repository and find the <b>extension</b> folder.</li><li>Open <b>chrome://extensions</b> (or edge://extensions) and switch on Developer mode.</li><li>Click <b>Load unpacked</b> and choose the extension folder.</li></ol>
+<p><a href="https://github.com/Learnioforkidslearning/ExposureX/tree/main/extension" style="color:var(--cy)">Open the extension folder on GitHub</a></p>
+<p class="mu">It spots suspicious patterns only. It cannot confirm that a site is dangerous or safe.</p></div></section>
 <section id="pw"><h2>Password strength checker</h2><div class="panel">
 <p class="mu">Runs only in your browser. Nothing is sent or stored. Do not test a password you use today; try a similar one.</p>
 <input id="pwin" type="text" aria-label="Password to test" placeholder="type a sample password" autocomplete="off">
@@ -76,6 +97,7 @@ store or log submitted email addresses. Never enter real passwords here.
 <section id="about"><h2>About</h2><p class="mu">ExposureX reports only what the provider returns. A clean result does not mean you are safe. The risk score is a transparent project heuristic, not the probability of being hacked.</p></section>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 // ---------- 3D core (falls back silently if WebGL or Three.js is unavailable) ----------
 let pulse=0;
@@ -201,7 +223,7 @@ async function scan(demo){
 function render(d){
  const o=$('out');
  if(d.status==='unable_to_assess'){o.innerHTML=`<h3 class="warn">Unable to assess</h3><p>${esc(d.message)}</p><p class="mu">This is not a clean result. Retry later or use demo data.</p>`;return}
- const demo=d.source.startsWith('SAMPLE')?'<p class="demo">Sample data. This is not a real lookup.</p>':'';
+ const demo=d.source.startsWith('SAMPLE')?'<p class="demo">Sample data. This is not a real lookup.</p>':'<p class="ok" style="margin:0">&#9679; Live lookup: records returned by XposedOrNot</p>';
  const head=d.status==='no_known_match'?'<h3 class="ok">No known match found</h3><p class="mu">Only this provider\'s records were searched. That does not guarantee the email is safe.</p>':'<h3 class="bad">Exposure found</h3>';
  const cards=d.breaches.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(b=>`<div class="panel"><b>${esc(b.breach)}</b><div class="mu">${esc(b.domain||'')} ${b.date?'· year reported: '+esc(b.date):''}</div>${b.data.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`).join('');
  const fac=d.factors.map(f=>`<div><div style="display:flex;justify-content:space-between"><span>${esc(f.factor)}</span><span>${f.points}/${f.max}</span></div><div class="bar"><i style="width:${f.points/f.max*100}%"></i></div><small class="mu">${esc(f.why)}</small></div>`).join('');
@@ -210,6 +232,7 @@ function render(d){
  const sorted=d.breaches.slice().sort((a,b)=>yr(b).localeCompare(yr(a)));
  const sumTable=sorted.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><tr class="mu"><th align=left>Company / service</th><th align=left>Website</th><th align=left>Year</th></tr>${sorted.map(b=>`<tr style="border-top:1px solid var(--line)"><td><b>${esc(b.breach)}</b></td><td class="mu">${esc(b.domain||'-')}</td><td>${esc(yr(b))}</td></tr>`).join('')}</table></div>`:'<p class="mu">No companies returned.</p>';
 if(d.saved&&TOKEN)loadHist();o.innerHTML=`${demo}${head}<div class="grid"><div><div class="big">${d.incidents}</div>incidents</div><div><div class="big">${d.unique_organisations}</div>unique organisations</div><div><div class="big ${d.level}">${d.score}</div>risk score: <b class="${d.level}">${d.level}</b></div></div>
+ <p><button id="pdfBtn">Download PDF report</button> <span id="pdfMsg" class="mu"></span></p>
  <h3>Which companies, and which year</h3>${sumTable}
  <p class="mu">Year is the date reported by the breach provider. It may differ from when the incident happened.</p>
  <h3>Incident details</h3><div class="grid">${cards||'<p class="mu">None returned.</p>'}</div>
@@ -237,12 +260,12 @@ $('pwin').oninput=()=>{const r=pwCheck($('pwin').value);if(!r){$('pwbar').style.
 
 // ---------- Account + history (talks to the backend; works when run locally) ----------
 let TOKEN=null;try{TOKEN=sessionStorage.getItem('xt')}catch(e){}
-function setTok(t){TOKEN=t;try{t?sessionStorage.setItem('xt',t):sessionStorage.removeItem('xt')}catch(e){}ui()}
+function setTok(t){TOKEN=t;try{t?sessionStorage.setItem('xt',t):sessionStorage.removeItem('xt')}catch(e){}ui();if(!t){try{drawHist([])}catch(e){}}}
 async function api(method,path,body){const h={'Content-Type':'application/json'};if(TOKEN)h.Authorization='Bearer '+TOKEN;
  const r=await fetch(BASE+path,{method,headers:h,body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'Request failed');return j}
 function ui(){$('authBox').classList.toggle('hidden',!!TOKEN);$('who').classList.toggle('hidden',!TOKEN);if(TOKEN)loadHist();else $('hist').innerHTML=''}
-async function loadHist(){try{const h=await api('GET','/api/history');
+async function loadHist(){try{const h=await api('GET','/api/history');drawHist(h);
  $('hist').innerHTML=h.length?`<table style="width:100%;border-collapse:collapse"><tr class="mu"><th align=left>Date</th><th align=left>Email</th><th>Incidents</th><th>Score</th><th></th></tr>${h.map(x=>`<tr><td>${new Date(x.scan_date).toLocaleDateString()}</td><td>${esc(x.email_masked)}</td><td align=center>${x.incidents}</td><td align=center class="${x.level}">${x.score} ${x.level}</td><td><button class="ghost" data-id="${x.scan_id}">Delete</button></td></tr>`).join('')}</table>`:'<p class="mu">No saved scans yet.</p>';
  $('hist').querySelectorAll('button[data-id]').forEach(b=>b.onclick=async()=>{await api('DELETE','/api/history/'+b.dataset.id);loadHist()})}
  catch(e){if(/log in/i.test(e.message))setTok(null);else $('hist').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
@@ -251,4 +274,59 @@ $('af').onsubmit=e=>{e.preventDefault();auth('login')};$('regBtn').onclick=()=>a
 $('outBtn').onclick=async()=>{try{await api('POST','/api/auth/logout')}catch(e){}setTok(null)};
 $('delAll').onclick=async()=>{if(confirm('Delete ALL your saved scans?')){await api('DELETE','/api/history');loadHist()}};
 ui();
+
+// ---------- Analytics dashboard (Chart.js) + score gauge ----------
+let LAST=null,CH={};
+const TC='#93a7c8',GC='#1f3a66';
+function mk(id,cfg){if(typeof Chart==='undefined'){return}if(CH[id])CH[id].destroy();CH[id]=new Chart($(id),cfg)}
+function axes(horiz){return{maintainAspectRatio:false,indexAxis:horiz?'y':'x',plugins:{legend:{labels:{color:TC}}},scales:{x:{ticks:{color:TC,precision:0},grid:{color:GC}},y:{ticks:{color:TC,precision:0},grid:{color:GC},beginAtZero:true}}}}
+function gauge(score,level){const C=326.7,col=level==='LOW'?'#33d6a0':level==='MODERATE'?'#ffb84d':'#ff5470';
+ $('gaugeBox').innerHTML=`<svg width="140" height="140" viewBox="0 0 120 120" role="img" aria-label="Risk score ${score} out of 100"><circle cx="60" cy="60" r="52" fill="none" stroke="#0a1530" stroke-width="10"/><circle id="gr" cx="60" cy="60" r="52" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 60 60)" style="transition:stroke-dashoffset 1s"/><text x="60" y="66" text-anchor="middle" font-size="26" font-weight="800" fill="#e8f1ff" font-family="Sora,sans-serif">${score}</text></svg><div><b class="${level}">${level}</b><div class="mu">Risk level (project-defined heuristic)</div></div>`;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{const g=$('gr');if(g)g.style.strokeDashoffset=C*(1-score/100)}))}
+function drawCharts(d){$('anote').textContent=d.source.startsWith('SAMPLE')?'Charts below use SAMPLE demo data.':'Charts built from your latest scan.';
+ gauge(d.score,d.level);const cnt={};d.breaches.forEach(b=>b.data.forEach(x=>cnt[x]=(cnt[x]||0)+1));
+ mk('c1',{type:'bar',data:{labels:Object.keys(cnt),datasets:[{label:'Incidents exposing this data',data:Object.values(cnt),backgroundColor:'#38e1ff'}]},options:axes(true)});
+ mk('c2',{type:'bar',data:{labels:d.factors.map(f=>f.factor.replace('Number of ','').replace('exposure ','')),datasets:[{label:'Points',data:d.factors.map(f=>f.points),backgroundColor:'#8b6cff'},{label:'Maximum',data:d.factors.map(f=>f.max),backgroundColor:'#1f3a66'}]},options:axes(false)})}
+function drawHist(h){const rows=(h||[]).slice().reverse();$('c3note').textContent=rows.length?'Saved scans, oldest to newest.':'No saved scans yet. Log in and tick "save" when scanning.';
+ if(!rows.length){if(CH.c3){CH.c3.destroy();delete CH.c3}return}
+ mk('c3',{type:'line',data:{labels:rows.map(r=>new Date(r.scan_date).toLocaleDateString()),datasets:[{label:'Risk score',data:rows.map(r=>r.score),borderColor:'#38e1ff',backgroundColor:'#38e1ff',tension:.3},{label:'Incidents',data:rows.map(r=>r.incidents),borderColor:'#8b6cff',backgroundColor:'#8b6cff',tension:.3}]},options:axes(false)})}
+
+// ---------- PDF report ----------
+async function pdf(){const m=$('pdfMsg');m.textContent='Preparing...';
+ try{const r=await fetch(BASE+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:LAST.email||'sample@demo.example',result:LAST.result})});
+  if(!r.ok)throw new Error('Report failed (HTTP '+r.status+')');const b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ExposureX-report.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);m.textContent=''}
+ catch(e){m.innerHTML='<span class="bad">'+esc(e.message==='Failed to fetch'?'Backend not reachable (it may be waking up). Try again.':e.message)+'</span>'}}
+const _render=render;render=function(d){_render(d);if(d.status==='unable_to_assess')return;LAST={email:$('email').value.trim(),result:d};const b=$('pdfBtn');if(b)b.onclick=pdf;drawCharts(d)};
+
+// ---------- Email domain security ----------
+$('dcBtn').onclick=async()=>{const o=$('dcOut');let d=$('dcIn').value.trim().toLowerCase();if(d.includes('@'))d=d.split('@').pop();
+ o.innerHTML='<p class="mu">Checking public DNS records...</p>';
+ try{const r=await fetch(BASE+'/api/domain-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:d})});const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:'Request failed (HTTP '+r.status+')');
+  if(j.status!=='ok'){o.innerHTML=`<p class="warn">${esc(j.message)}</p><p class="mu">This is not a result. Try again.</p>`;return}
+  const card=(n,x,extra)=>`<div class="panel"><b>${n}</b> <span class="${x.found?'ok':'bad'}">${x.found?'Found':'Not found'}</span>${extra||''}<p class="mu">${esc(x.note)}</p>${x.record?`<code>${esc(x.record)}</code>`:''}</div>`;
+  o.innerHTML=`<h3>${esc(j.domain)}</h3><div class="grid">${card('SPF',j.spf)}${card('DKIM',j.dkim)}${card('DMARC',j.dmarc,j.dmarc.policy?` <span class="mu">policy: ${esc(j.dmarc.policy)}</span>`:'')}</div><p class="mu">Source: ${esc(j.source)}. DKIM is checked only against common selector names.</p>`}
+ catch(e){o.innerHTML=`<p class="bad">${esc(e.message==='Failed to fetch'?'Backend not reachable (it may be waking up). Try again.':e.message)}</p>`}};
+
+// ---------- Awareness quiz ----------
+const QZ=[
+ {q:'A text says: "Your bank account will be blocked in 1 hour. Click this link to verify KYC." What should you do?',o:['Click quickly before it is blocked','Ignore the link and contact your bank using its official app or number','Reply with your details'],a:1,e:'Urgency is a classic pressure tactic. Banks do not ask you to verify through random links.'},
+ {q:'Which link really belongs to examplebank.com?',o:['https://examplebank.com/login','https://examplebank.com.secure-login.xyz/login','https://login.examplebank.com.verify.top'],a:0,e:'The real domain is the part right before the final ending. In the others, the real domains are secure-login.xyz and verify.top.'},
+ {q:'Someone says you must enter your UPI PIN to RECEIVE money. What is true?',o:['That is normal','You never need a PIN to receive money, so it is a scam','It is fine if they sound polite'],a:1,e:'A PIN is only for sending money. Entering it for a "refund" lets them take money.'},
+ {q:'A job offer asks for a registration fee before you can start. This is:',o:['Normal for good companies','A strong sign of a fake job offer','Fine if there is a company logo'],a:1,e:'Genuine employers do not charge candidates to hire them.'},
+ {q:'You receive "invoice.pdf.exe" from an unknown sender. What do you do?',o:['Open it to check','Do not open it and delete the email','Forward it to friends'],a:1,e:'A double extension like .pdf.exe hides a program. Do not run attachments you did not expect.'},
+ {q:'You learn your email appeared in a data breach. Best first step?',o:['Ignore it','Change the affected password, use a unique one, and turn on multi-factor authentication','Reply to the sender asking for details'],a:1,e:'A new unique password plus MFA limits the damage of leaked credentials.'}];
+let qi=0,qs=0;
+function quiz(){const z=$('qz');if(qi>=QZ.length){const p=Math.round(qs/QZ.length*100),l=p>=80?'Great awareness':p>=50?'Good start, keep practising':'Worth revisiting the basics';
+  z.innerHTML=`<div class="big">${qs}/${QZ.length}</div><p><b>${l}</b> (${p}%)</p><button id="qr">Try again</button>`;$('qr').onclick=()=>{qi=0;qs=0;quiz()};return}
+ const x=QZ[qi];z.innerHTML=`<p class="mu">Question ${qi+1} of ${QZ.length}</p><p><b>${esc(x.q)}</b></p>${x.o.map((t,i)=>`<button class="opt" data-i="${i}">${esc(t)}</button>`).join('')}<div id="qf" aria-live="polite"></div>`;
+ z.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,ok=i===x.a;if(ok)qs++;z.querySelectorAll('.opt').forEach(o=>o.disabled=true);
+  b.style.borderColor=ok?'var(--ok)':'var(--bad)';z.querySelectorAll('.opt')[x.a].style.borderColor='var(--ok)';
+  $('qf').innerHTML=`<p class="${ok?'ok':'bad'}"><b>${ok?'Correct.':'Not quite.'}</b> <span class="mu">${esc(x.e)}</span></p><button id="qn">${qi+1===QZ.length?'See score':'Next'}</button>`;$('qn').onclick=()=>{qi++;quiz()}})}
+quiz();
+
+// ---------- Reveal-on-scroll (respects reduced motion) ----------
+(function(){const secs=document.querySelectorAll('section'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ if(still||!('IntersectionObserver' in window))return;secs.forEach(x=>x.classList.add('rv'));
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});secs.forEach(x=>io.observe(x))})();
 </script></body></html>

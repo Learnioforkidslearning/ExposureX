@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "ExposureX Guard",
+  "version": "0.1.0",
+  "description": "Warns before you open links that look suspicious. Rule-based and runs locally; visited links are never sent anywhere.",
+  "permissions": ["webNavigation", "tabs", "storage"],
+  "background": { "service_worker": "background.js" }
+}
